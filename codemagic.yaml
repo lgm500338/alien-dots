@@ -33,33 +33,44 @@ workflows:
       - android/app/build/outputs/**/*.aab
       - native/android/app/build/outputs/**/*.aab
 
+  # 앱스토어 (iOS). 맥 없이 Codemagic 클라우드 맥에서 서명·빌드하고 TestFlight까지 올려요.
+  # 아이디어믹스랩과 같은 Codemagic 설정을 그대로 써요 (새로 등록할 것 없음):
+  #  - Team integrations의 App Store Connect API 키 "ideafusionlab_asc"
+  #  - 환경 변수 그룹 "ios_signing" (CERTIFICATE_PRIVATE_KEY)
   ios:
     name: 외계인 닷 iOS (TestFlight)
     instance_type: mac_mini_m2
+    max_build_duration: 60
     working_directory: native
     integrations:
-      app_store_connect: IdeaFusionLab   # Codemagic에 연결한 App Store Connect API 키 이름
+      app_store_connect: ideafusionlab_asc
     environment:
       node: 22
       xcode: latest
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: net.ideafusionlab.aliendots
+      groups:
+        - ios_signing
+      vars:
+        BUNDLE_ID: net.ideafusionlab.aliendots
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
     scripts:
       - name: 웹 파일 넣기
         script: npm ci && node copy-web.js && npx cap sync ios
-      - name: 서명 프로필 적용
-        script: xcode-project use-profiles
-      - name: 빌드 번호 올리기
+      - name: 서명 파일 준비 (인증서·프로비저닝 프로필이 없으면 새로 만듦)
         script: |
-          cd ios/App
-          agvtool new-version -all $BUILD_NUMBER
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles --project "$XCODE_PROJECT"
+      - name: 빌드 번호 올리기
+        script: cd ios/App && agvtool new-version -all "$BUILD_NUMBER"
       - name: IPA 빌드
-        script: xcode-project build-ipa --project "ios/App/App.xcodeproj" --scheme "App"
+        script: xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
     artifacts:
-      - build/ios/ipa/*.ipa
       - native/build/ios/ipa/*.ipa
+      - build/ios/ipa/*.ipa
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # 외부 테스트(베타 심사)는 보내지 않아요. 업로드된 빌드는 TestFlight 내부 테스트로 바로 설치할 수 있어요.
+        submit_to_testflight: false
