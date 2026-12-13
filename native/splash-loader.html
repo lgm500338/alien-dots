@@ -10,11 +10,11 @@
 <script>
 (function(){
   var L=document.getElementById('app-loader'),S=L.querySelectorAll('i'),k=0,started=0,C=window.Capacitor;
-  // 안드로이드 앱에서만 보여요 (아이폰·웹은 바로 지움)
-  if(!(C&&C.getPlatform&&C.getPlatform()==='android')){L.remove();return;}
+  // 안드로이드·아이폰 앱에서만 보여요 (웹사이트는 바로 지움)
+  if(!(C&&C.isNativePlatform&&C.isNativePlatform())){L.remove();return;}
   function start(){
     if(started)return;started=1;
-    // 로딩 화면이 그려진 뒤 안드로이드 시작 화면(같은 검정 배경·같은 자리 로고)을 바로 닫아요
+    // 로딩 화면이 그려진 뒤 시스템 시작 화면(같은 검정 배경·같은 자리 로고)을 바로 닫아요
     requestAnimationFrame(function(){requestAnimationFrame(function(){
       try{var P=C.Plugins;if(P&&P.SplashScreen)P.SplashScreen.hide({fadeOutDuration:0});}catch(e){}
       var t=setInterval(function(){
